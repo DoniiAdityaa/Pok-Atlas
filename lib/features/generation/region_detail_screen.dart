@@ -19,6 +19,7 @@ import '../../ui/shared_widget/pokemon_type_filter_bar.dart';
 import '../../ui/typography.dart';
 import '../detail/detail_screen.dart';
 import '../pokemon_type/cubit/pokemon_type_cubit.dart';
+import '../../ui/shared_widget/monstra_poses.dart';
 import '../../ui/shared_widget/monstra_refresh.dart';
 import 'model/generation_model.dart';
 
@@ -762,7 +763,8 @@ class _RegionDetailScreenState extends State<RegionDetailScreen> {
   }
 }
 
-/// Isi bottom sheet peta region: peta (bisa di-zoom) + 2 info singkat.
+/// Isi bottom sheet peta region: peta (bisa di-zoom), tagline maskot,
+/// dan 4 stiker fakta region.
 class _RegionMapSheetContent extends StatefulWidget {
   const _RegionMapSheetContent({required this.generation});
 
@@ -866,34 +868,291 @@ class _RegionMapSheetContentState extends State<_RegionMapSheetContent> {
 
           const SizedBox(height: 14),
 
-          // 2. Info singkat
+          // 2. Maskot "bercerita" tentang region
           FadeSlideIn(
-            delay: AppMotion.staggerAt(2),
+            delay: AppMotion.staggerAt(1),
             offset: const Offset(0, 12),
-            child: Row(
+            child: _MascotTaglineBubble(
+              text: gen.tagline,
+              accentColor: gen.accentColor,
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // 3. Paspor region: 4 stiker fakta (animasi per stiker)
+          _RegionPassport(generation: gen),
+
+          const SizedBox(height: 12),
+        ],
+      ),
+    );
+  }
+}
+
+/// Maskot Monstra melambai + balon ucapan berisi tagline region.
+class _MascotTaglineBubble extends StatelessWidget {
+  const _MascotTaglineBubble({required this.text, required this.accentColor});
+
+  final String text;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        const MonstraWave(size: 44),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.08),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(18),
+                topRight: Radius.circular(18),
+                bottomRight: Radius.circular(18),
+                bottomLeft: Radius.circular(4),
+              ),
+              border: Border.all(
+                color: accentColor.withValues(alpha: 0.18),
+                width: 1.1,
+              ),
+            ),
+            child: Text(
+              '“$text”',
+              style: xsMedium.copyWith(
+                color: textNeutralPrimary,
+                fontSize: 12.5,
+                height: 1.4,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Grid 2×2 stiker fakta region dengan sedikit kemiringan ala tempelan paspor.
+class _RegionPassport extends StatelessWidget {
+  const _RegionPassport({required this.generation});
+
+  final GenerationModel generation;
+
+  @override
+  Widget build(BuildContext context) {
+    final gen = generation;
+    final stickers = [
+      _PassportStickerData(
+        iconAsset: 'assets/images/icons/pin.svg',
+        label: 'Inspired by',
+        value: gen.realWorldInspiration,
+        color: PokemonTypeColors.water,
+      ),
+      _PassportStickerData(
+        iconAsset: 'assets/images/icons/pokeball.svg',
+        label: 'Pokédex',
+        value: gen.idRange,
+        color: PokemonTypeColors.grass,
+      ),
+      _PassportStickerData(
+        iconAsset: 'assets/images/icons/gamepad.svg',
+        label: 'Debut ${gen.year}',
+        value: gen.games,
+        color: PokemonTypeColors.fire,
+      ),
+      _PassportStickerData(
+        iconAsset: 'assets/images/icons/sparkles.svg',
+        label: 'Species',
+        value: '${gen.totalPokemon} new • ${gen.legendaryIds.length} legends',
+        color: PokemonTypeColors.fairy,
+      ),
+    ];
+
+    Widget row(int a, int b) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _AnimatedSticker(index: a, data: stickers[a])),
+              const SizedBox(width: 10),
+              Expanded(child: _AnimatedSticker(index: b, data: stickers[b])),
+            ],
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FadeSlideIn(
+          delay: AppMotion.staggerAt(2),
+          offset: const Offset(0, 8),
+          child: _SheetSectionLabel(
+            text: 'REGION PASSPORT',
+            color: gen.accentColor,
+          ),
+        ),
+        const SizedBox(height: 10),
+        row(0, 1),
+        const SizedBox(height: 10),
+        row(2, 3),
+      ],
+    );
+  }
+}
+
+/// Stiker yang "ditempel" bergiliran saat sheet dibuka (pop + miring),
+/// lalu melayang pelan. Tiap stiker punya ritme sendiri agar tidak serempak.
+class _AnimatedSticker extends StatelessWidget {
+  const _AnimatedSticker({required this.index, required this.data});
+
+  final int index;
+  final _PassportStickerData data;
+
+  static const List<int> _periodsMs = [3200, 3800, 3500, 4100];
+  static const List<double> _amplitudes = [3, 4, 4, 3];
+
+  @override
+  Widget build(BuildContext context) {
+    // Kiri miring ke kiri, kanan miring ke kanan
+    final tilt = index.isEven ? -1 : 1;
+
+    return FadeSlideIn(
+      delay: AppMotion.staggerAt(3 + index),
+      offset: const Offset(0, 22),
+      scaleFrom: 0.82,
+      child: Floating(
+        amplitude: _amplitudes[index % _amplitudes.length],
+        period: Duration(milliseconds: _periodsMs[index % _periodsMs.length]),
+        child: _PassportSticker(data: data, tilt: tilt),
+      ),
+    );
+  }
+}
+
+class _PassportStickerData {
+  const _PassportStickerData({
+    required this.iconAsset,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String iconAsset;
+  final String label;
+  final String value;
+  final Color color;
+}
+
+class _PassportSticker extends StatelessWidget {
+  const _PassportSticker({required this.data, required this.tilt});
+
+  final _PassportStickerData data;
+
+  /// -1 miring kiri, 1 miring kanan.
+  final int tilt;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.rotate(
+      angle: tilt * 0.012,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 13),
+        decoration: BoxDecoration(
+          color: data.color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: data.color.withValues(alpha: 0.25),
+            width: 1.2,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Expanded(
-                  child: _MapInfoTile(
-                    icon: Icons.place_rounded,
-                    label: 'Inspired by',
-                    value: gen.realWorldInspiration,
-                    accentColor: gen.accentColor,
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: data.color.withValues(alpha: 0.25),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: SvgPicture.asset(
+                    data.iconAsset,
+                    width: 16,
+                    height: 16,
+                    colorFilter: ColorFilter.mode(data.color, BlendMode.srcIn),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: _MapInfoTile(
-                    icon: Icons.catching_pokemon,
-                    label: 'Pokédex',
-                    value: gen.idRange,
-                    accentColor: gen.accentColor,
+                  child: Text(
+                    data.label.toUpperCase(),
+                    style: xxsBold.copyWith(
+                      color: data.color,
+                      fontSize: 10,
+                      letterSpacing: 0.6,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              data.value,
+              style: xsBold.copyWith(
+                color: textNeutralPrimary,
+                fontSize: 13,
+                height: 1.3,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _SheetSectionLabel extends StatelessWidget {
+  const _SheetSectionLabel({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          text,
+          style: xxsBold.copyWith(
+            color: black500,
+            fontSize: 10.5,
+            letterSpacing: 1.0,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -937,67 +1196,6 @@ class _MapPill extends StatelessWidget {
 
     if (onTap == null) return IgnorePointer(child: pill);
     return Pressable(onTap: onTap, pressedScale: 0.92, child: pill);
-  }
-}
-
-class _MapInfoTile extends StatelessWidget {
-  const _MapInfoTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.accentColor,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color accentColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderNeutral, width: 1.1),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 16, color: accentColor),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: xxsMedium.copyWith(color: black500, fontSize: 10.5),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  value,
-                  style: xsBold.copyWith(
-                    color: textNeutralPrimary,
-                    fontSize: 12,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
